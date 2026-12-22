@@ -1,0 +1,6 @@
+{
+  "name": "Nurse Portal",
+  "description": "ระบบติดตามผลเฝ้าระวังความเสี่ยงหลังคลอดสำหรับพยาบาล พร้อมระบบเข้าสู่ระบบด้วย Gmail และฐานข้อมูล Firebase Firestore",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

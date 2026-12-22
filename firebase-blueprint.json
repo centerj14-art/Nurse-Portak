@@ -1,0 +1,548 @@
+{
+  "entities": {
+    "NurseProfile": {
+      "title": "NurseProfile",
+      "description": "Private profile information for an authenticated nurse user (isolated per UID).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Nurse display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Verified Gmail address (PII restricted to owner)."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional Google profile photo URL."
+        },
+        "ward": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Assigned maternity or postpartum ward name."
+        },
+        "licenseNo": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Nursing license identifier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was updated."
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "PatientCase": {
+      "title": "PatientCase",
+      "description": "A postpartum patient surveillance record owned and managed by an authenticated nurse.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the responsible nurse."
+        },
+        "hn": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "pattern": "^[A-Za-z0-9\\-/]+$",
+          "description": "Hospital Number (HN)."
+        },
+        "nationalId": {
+          "type": "string",
+          "minLength": 13,
+          "maxLength": 13,
+          "pattern": "^[0-9]{13}$",
+          "description": "Optional 13-digit Thai national ID card number (PII isolated to owner)."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Patient full name."
+        },
+        "age": {
+          "type": "integer",
+          "description": "Age in years (12-65)."
+        },
+        "bedNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Room or bed identifier."
+        },
+        "ward": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Ward name."
+        },
+        "deliveryDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40,
+          "description": "ISO date or datetime string of delivery."
+        },
+        "deliveryType": {
+          "type": "string",
+          "enum": ["normal", "cesarean", "assisted"],
+          "description": "Mode of delivery."
+        },
+        "babyType": {
+          "type": "string",
+          "enum": ["boy", "girl", "twins"],
+          "description": "Optional newborn baby sex or twin status (boy, girl, twins)."
+        },
+        "gravidaPara": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "description": "Obstetric history summary (e.g. G2P2)."
+        },
+        "bloodLossMl": {
+          "type": "number",
+          "description": "Estimated blood loss at delivery in mL (0-5000)."
+        },
+        "riskFactors": {
+          "type": "array",
+          "description": "Bounded list of up to 10 postpartum risk factors."
+        },
+        "riskLevel": {
+          "type": "string",
+          "enum": ["low", "moderate", "high", "critical"],
+          "description": "Current surveillance risk tier."
+        },
+        "latestMews": {
+          "type": "integer",
+          "description": "Most recent Maternal Early Warning Score (0-20)."
+        },
+        "latestBp": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Most recent blood pressure reading e.g. 120/80."
+        },
+        "latestHr": {
+          "type": "integer",
+          "description": "Most recent heart rate (bpm)."
+        },
+        "latestTemp": {
+          "type": "number",
+          "description": "Most recent body temperature (°C)."
+        },
+        "latestLochia": {
+          "type": "string",
+          "enum": ["normal", "moderate", "heavy", "foul"],
+          "description": "Most recent lochia evaluation."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "discharged"],
+          "description": "Case status; discharged is a terminal locked state."
+        },
+        "dischargeNote": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Summary note entered upon discharge."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "General clinical notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on last update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "hn",
+        "fullName",
+        "age",
+        "bedNumber",
+        "ward",
+        "deliveryDate",
+        "deliveryType",
+        "gravidaPara",
+        "bloodLossMl",
+        "riskFactors",
+        "riskLevel",
+        "latestMews",
+        "latestBp",
+        "latestHr",
+        "latestTemp",
+        "latestLochia",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VitalAssessment": {
+      "title": "VitalAssessment",
+      "description": "Immutable postpartum vital signs and MEWS risk assessment entry.",
+      "type": "object",
+      "properties": {
+        "patientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent patient case document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the nurse recording this assessment."
+        },
+        "recordedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Nurse display name."
+        },
+        "systolicBp": {
+          "type": "integer",
+          "description": "Systolic blood pressure (40-260 mmHg)."
+        },
+        "diastolicBp": {
+          "type": "integer",
+          "description": "Diastolic blood pressure (20-160 mmHg)."
+        },
+        "heartRate": {
+          "type": "integer",
+          "description": "Heart rate (20-240 bpm)."
+        },
+        "respiratoryRate": {
+          "type": "integer",
+          "description": "Respiratory rate (6-60 breaths/min)."
+        },
+        "temperature": {
+          "type": "number",
+          "description": "Body temperature (32-43 °C)."
+        },
+        "spo2": {
+          "type": "integer",
+          "description": "Oxygen saturation (50-100%)."
+        },
+        "uterineTone": {
+          "type": "string",
+          "enum": ["firm", "soft", "boggy"],
+          "description": "Uterine firmness assessment."
+        },
+        "lochiaAmount": {
+          "type": "string",
+          "enum": ["normal", "moderate", "heavy", "foul"],
+          "description": "Lochia volume/odor classification."
+        },
+        "painScore": {
+          "type": "integer",
+          "description": "Numeric pain score (0-10)."
+        },
+        "preeclampsiaSymptoms": {
+          "type": "array",
+          "description": "Bounded list of up to 8 preeclampsia warning symptoms."
+        },
+        "epdsScore": {
+          "type": "integer",
+          "description": "Optional Edinburgh Postnatal Depression Scale score (0-30)."
+        },
+        "mewsScore": {
+          "type": "integer",
+          "description": "Calculated Maternal Early Warning Score (0-20)."
+        },
+        "riskLevel": {
+          "type": "string",
+          "enum": ["low", "moderate", "high", "critical"],
+          "description": "Calculated risk tier."
+        },
+        "nursingAction": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Nursing intervention notes and follow-up plan."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the assessment."
+        }
+      },
+      "required": [
+        "patientId",
+        "ownerId",
+        "recordedBy",
+        "systolicBp",
+        "diastolicBp",
+        "heartRate",
+        "respiratoryRate",
+        "temperature",
+        "spo2",
+        "uterineTone",
+        "lochiaAmount",
+        "painScore",
+        "preeclampsiaSymptoms",
+        "mewsScore",
+        "riskLevel",
+        "nursingAction",
+        "createdAt"
+      ]
+    },
+    "SurveillanceAlert": {
+      "title": "SurveillanceAlert",
+      "description": "Actionable postpartum risk alert requiring nurse acknowledgement and resolution.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the responsible nurse."
+        },
+        "patientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Referenced patient document ID."
+        },
+        "patientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Patient name snapshot for alert display."
+        },
+        "hn": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "pattern": "^[A-Za-z0-9\\-/]+$",
+          "description": "Hospital Number."
+        },
+        "bedNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Bed number."
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["moderate", "high", "critical"],
+          "description": "Alert severity tier."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Short alert headline."
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Clinical trigger details."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "acknowledged", "resolved"],
+          "description": "Workflow state; resolved is terminal and locked."
+        },
+        "resolutionNote": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Intervention note recorded upon resolution."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when alert was raised."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on status transition."
+        }
+      },
+      "required": [
+        "ownerId",
+        "patientId",
+        "patientName",
+        "hn",
+        "bedNumber",
+        "severity",
+        "title",
+        "detail",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WoundCheck": {
+      "title": "WoundCheck",
+      "description": "Append-only episiotomy / perineal wound assessment record with pain scale, wound color, swelling, discharge, odor, and satisfaction.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the responsible nurse."
+        },
+        "patientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Optional linked parent patient document ID."
+        },
+        "patientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Patient name or room label."
+        },
+        "hn": {
+          "type": "string",
+          "maxLength": 24,
+          "pattern": "^[A-Za-z0-9\\-/]+$",
+          "description": "Optional Hospital Number."
+        },
+        "nationalId": {
+          "type": "string",
+          "minLength": 13,
+          "maxLength": 13,
+          "pattern": "^[0-9]{13}$",
+          "description": "Optional 13-digit Thai national ID card number (PII isolated to owner)."
+        },
+        "bedNumber": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Optional bed identifier."
+        },
+        "babyType": {
+          "type": "string",
+          "enum": ["boy", "girl", "twins"],
+          "description": "Optional newborn baby sex or twin status (boy, girl, twins)."
+        },
+        "painLevel": {
+          "type": "integer",
+          "description": "Pain level score from 1 to 10."
+        },
+        "woundColor": {
+          "type": "string",
+          "enum": ["pink", "red", "yellow", "green"],
+          "description": "Perineal wound appearance color."
+        },
+        "swellingColor": {
+          "type": "string",
+          "enum": ["red", "yellow", "green"],
+          "description": "Swelling severity color indicator."
+        },
+        "hasDischarge": {
+          "type": "boolean",
+          "description": "Whether serous/purulent discharge is present."
+        },
+        "dischargeType": {
+          "type": "string",
+          "enum": ["none", "serous", "pus"],
+          "description": "Specific discharge type: none, serous (น้ำเหลือง), or pus (หนอง)."
+        },
+        "hasOdor": {
+          "type": "boolean",
+          "description": "Whether abnormal odor is present."
+        },
+        "satisfaction": {
+          "type": "integer",
+          "description": "Patient satisfaction rating from 1 to 5."
+        },
+        "riskLevel": {
+          "type": "string",
+          "enum": ["low", "moderate", "high", "critical"],
+          "description": "Computed wound risk level."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional nursing observation notes."
+        },
+        "recordedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Nurse display name."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when check was recorded."
+        }
+      },
+      "required": [
+        "ownerId",
+        "patientName",
+        "painLevel",
+        "woundColor",
+        "swellingColor",
+        "hasDischarge",
+        "hasOdor",
+        "satisfaction",
+        "riskLevel",
+        "recordedBy",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/NurseProfile" },
+      "description": "Private nurse profile documents isolated by Auth UID."
+    },
+    "/patients/{patientId}": {
+      "schema": { "$ref": "#/entities/PatientCase" },
+      "description": "Postpartum surveillance patient cases scoped to ownerId."
+    },
+    "/patients/{patientId}/assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/VitalAssessment" },
+      "description": "Append-only vital signs and MEWS assessment subcollection under each patient case."
+    },
+    "/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/SurveillanceAlert" },
+      "description": "Active and resolved postpartum risk surveillance alerts scoped to ownerId."
+    },
+    "/woundChecks/{checkId}": {
+      "schema": { "$ref": "#/entities/WoundCheck" },
+      "description": "Append-only episiotomy wound tracking records scoped to ownerId."
+    }
+  }
+}

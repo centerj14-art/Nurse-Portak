@@ -1,0 +1,369 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Hardened Global Primitives
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidRiskLevel(val) {
+      return val in ['low', 'moderate', 'high', 'critical'];
+    }
+
+    function isValidLochia(val) {
+      return val in ['normal', 'moderate', 'heavy', 'foul'];
+    }
+
+    function isValidStringList(val, maxItems) {
+      return val is list
+        && val.size() <= maxItems
+        && (val.size() == 0 || (val[0] is string && val[0].size() <= 80));
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function isValidNurseProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'ward', 'licenseNo', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid)
+        && isBoundedString(data.displayName, 1, 120)
+        && isBoundedString(data.email, 3, 160)
+        && data.email == request.auth.token.email
+        && (!('photoURL' in data) || isBoundedString(data.photoURL, 0, 500))
+        && (!('ward' in data) || isBoundedString(data.ward, 0, 80))
+        && (!('licenseNo' in data) || isBoundedString(data.licenseNo, 0, 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPatientCase(data) {
+      return data.keys().hasAll([
+          'ownerId', 'hn', 'fullName', 'age', 'bedNumber', 'ward',
+          'deliveryDate', 'deliveryType', 'gravidaPara', 'bloodLossMl',
+          'riskFactors', 'riskLevel', 'latestMews', 'latestBp',
+          'latestHr', 'latestTemp', 'latestLochia', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'hn', 'nationalId', 'fullName', 'age', 'bedNumber', 'ward',
+          'deliveryDate', 'deliveryType', 'babyType', 'gravidaPara', 'bloodLossMl',
+          'riskFactors', 'riskLevel', 'latestMews', 'latestBp',
+          'latestHr', 'latestTemp', 'latestLochia', 'status',
+          'dischargeNote', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && isBoundedString(data.hn, 1, 24) && data.hn.matches('^[A-Za-z0-9\\-/]+$')
+        && (!('nationalId' in data) || (data.nationalId is string && data.nationalId.matches('^[0-9]{13}$')))
+        && isBoundedString(data.fullName, 1, 120)
+        && data.age is int && data.age >= 12 && data.age <= 65
+        && isBoundedString(data.bedNumber, 1, 24)
+        && isBoundedString(data.ward, 1, 80)
+        && isBoundedString(data.deliveryDate, 4, 40)
+        && data.deliveryType in ['normal', 'cesarean', 'assisted']
+        && (!('babyType' in data) || data.babyType in ['boy', 'girl', 'twins'])
+        && isBoundedString(data.gravidaPara, 1, 30)
+        && (data.bloodLossMl is int || data.bloodLossMl is float) && data.bloodLossMl >= 0 && data.bloodLossMl <= 5000
+        && isValidStringList(data.riskFactors, 10)
+        && isValidRiskLevel(data.riskLevel)
+        && data.latestMews is int && data.latestMews >= 0 && data.latestMews <= 20
+        && isBoundedString(data.latestBp, 0, 20)
+        && data.latestHr is int && data.latestHr >= 0 && data.latestHr <= 250
+        && (data.latestTemp is int || data.latestTemp is float) && data.latestTemp >= 30 && data.latestTemp <= 45
+        && isValidLochia(data.latestLochia)
+        && data.status in ['active', 'discharged']
+        && (!('dischargeNote' in data) || isBoundedString(data.dischargeNote, 0, 500))
+        && (!('notes' in data) || isBoundedString(data.notes, 0, 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVitalAssessment(data, patientId) {
+      return data.keys().hasAll([
+          'patientId', 'ownerId', 'recordedBy', 'systolicBp', 'diastolicBp',
+          'heartRate', 'respiratoryRate', 'temperature', 'spo2',
+          'uterineTone', 'lochiaAmount', 'painScore', 'preeclampsiaSymptoms',
+          'mewsScore', 'riskLevel', 'nursingAction', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'patientId', 'ownerId', 'recordedBy', 'systolicBp', 'diastolicBp',
+          'heartRate', 'respiratoryRate', 'temperature', 'spo2',
+          'uterineTone', 'lochiaAmount', 'painScore', 'preeclampsiaSymptoms',
+          'epdsScore', 'mewsScore', 'riskLevel', 'nursingAction', 'createdAt'
+        ])
+        && data.patientId is string && data.patientId == patientId && isValidId(data.patientId)
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && isBoundedString(data.recordedBy, 1, 120)
+        && data.systolicBp is int && data.systolicBp >= 40 && data.systolicBp <= 260
+        && data.diastolicBp is int && data.diastolicBp >= 20 && data.diastolicBp <= 160
+        && data.heartRate is int && data.heartRate >= 20 && data.heartRate <= 240
+        && data.respiratoryRate is int && data.respiratoryRate >= 6 && data.respiratoryRate <= 60
+        && (data.temperature is int || data.temperature is float) && data.temperature >= 32 && data.temperature <= 43
+        && data.spo2 is int && data.spo2 >= 50 && data.spo2 <= 100
+        && data.uterineTone in ['firm', 'soft', 'boggy']
+        && isValidLochia(data.lochiaAmount)
+        && data.painScore is int && data.painScore >= 0 && data.painScore <= 10
+        && isValidStringList(data.preeclampsiaSymptoms, 8)
+        && (!('epdsScore' in data) || (data.epdsScore is int && data.epdsScore >= 0 && data.epdsScore <= 30))
+        && data.mewsScore is int && data.mewsScore >= 0 && data.mewsScore <= 20
+        && isValidRiskLevel(data.riskLevel)
+        && isBoundedString(data.nursingAction, 0, 1000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAlert(data) {
+      return data.keys().hasAll([
+          'ownerId', 'patientId', 'patientName', 'hn', 'bedNumber',
+          'severity', 'title', 'detail', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'patientId', 'patientName', 'hn', 'bedNumber',
+          'severity', 'title', 'detail', 'status', 'resolutionNote',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.patientId is string && isValidId(data.patientId)
+        && isBoundedString(data.patientName, 1, 120)
+        && isBoundedString(data.hn, 1, 24) && data.hn.matches('^[A-Za-z0-9\\-/]+$')
+        && isBoundedString(data.bedNumber, 1, 24)
+        && data.severity in ['moderate', 'high', 'critical']
+        && isBoundedString(data.title, 1, 160)
+        && isBoundedString(data.detail, 0, 500)
+        && data.status in ['open', 'acknowledged', 'resolved']
+        && (!('resolutionNote' in data) || isBoundedString(data.resolutionNote, 0, 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isParentPatientOwnedAndActive(patientId) {
+      let parentPath = /databases/$(database)/documents/patients/$(patientId);
+      return exists(parentPath)
+        && get(parentPath).data.ownerId == request.auth.uid
+        && get(parentPath).data.status == 'active';
+    }
+
+    function isParentPatientOwned(patientId) {
+      let parentPath = /databases/$(database)/documents/patients/$(patientId);
+      return exists(parentPath)
+        && get(parentPath).data.ownerId == request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // /users/{userId} — Private Nurse Profiles (PII Isolated)
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidNurseProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidNurseProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'ward', 'licenseNo', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /patients/{patientId} — Postpartum Surveillance Cases
+    // -------------------------------------------------------------------------
+    match /patients/{patientId} {
+      allow get: if isValidId(patientId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+
+      allow create: if isValidId(patientId)
+        && isVerifiedUser()
+        && isValidPatientCase(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(patientId)
+        && isValidPatientCase(incoming())
+        && existing().ownerId == request.auth.uid
+        && existing().status == 'active'
+        && incoming().ownerId == existing().ownerId
+        && incoming().hn == existing().hn
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update Patient Info
+          (incoming().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'nationalId', 'age', 'bedNumber', 'ward', 'deliveryDate',
+            'deliveryType', 'babyType', 'gravidaPara', 'bloodLossMl', 'riskFactors',
+            'notes', 'updatedAt'
+          ])) ||
+          // Action: Sync Latest Vital Signs / Risk Assessment
+          (incoming().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly([
+            'riskLevel', 'latestMews', 'latestBp', 'latestHr',
+            'latestTemp', 'latestLochia', 'updatedAt'
+          ])) ||
+          // Action: Discharge Patient (Terminal State Transition)
+          (incoming().status == 'discharged' && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'dischargeNote', 'updatedAt'
+          ]))
+        );
+
+      allow delete: if false;
+
+      // -----------------------------------------------------------------------
+      // /patients/{patientId}/assessments/{assessmentId} — Append-Only Clinical Logs
+      // -----------------------------------------------------------------------
+      match /assessments/{assessmentId} {
+        allow get: if isValidId(patientId)
+          && isValidId(assessmentId)
+          && isVerifiedUser()
+          && isParentPatientOwned(patientId);
+
+        allow list: if isValidId(patientId)
+          && isVerifiedUser()
+          && isParentPatientOwned(patientId);
+
+        allow create: if isValidId(patientId)
+          && isValidId(assessmentId)
+          && isVerifiedUser()
+          && isValidVitalAssessment(incoming(), patientId)
+          && incoming().createdAt == request.time
+          && isParentPatientOwnedAndActive(patientId);
+
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // /alerts/{alertId} — Postpartum Risk Alerts
+    // -------------------------------------------------------------------------
+    match /alerts/{alertId} {
+      allow get: if isValidId(alertId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+
+      allow create: if isValidId(alertId)
+        && isVerifiedUser()
+        && isValidAlert(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isParentPatientOwnedAndActive(incoming().patientId);
+
+      allow update: if isVerifiedUser()
+        && isValidId(alertId)
+        && isValidAlert(incoming())
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'resolved'
+        && incoming().ownerId == existing().ownerId
+        && incoming().patientId == existing().patientId
+        && incoming().hn == existing().hn
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Acknowledge Open Alert
+          (existing().status == 'open' && incoming().status == 'acknowledged'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolutionNote', 'updatedAt'])) ||
+          // Action: Resolve Alert (Terminal State Transition)
+          (incoming().status == 'resolved'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolutionNote', 'updatedAt']))
+        );
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /woundChecks/{checkId} — Append-Only Episiotomy Wound Tracking
+    // -------------------------------------------------------------------------
+    function isValidWoundCheck(data) {
+      return data.keys().hasAll([
+          'ownerId', 'patientName', 'painLevel', 'woundColor',
+          'swellingColor', 'hasDischarge', 'hasOdor', 'satisfaction',
+          'riskLevel', 'recordedBy', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'patientId', 'patientName', 'hn', 'nationalId', 'bedNumber', 'babyType',
+          'painLevel', 'woundColor', 'swellingColor', 'hasDischarge',
+          'dischargeType', 'hasOdor', 'satisfaction', 'riskLevel', 'notes',
+          'recordedBy', 'createdAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && (!('patientId' in data) || (data.patientId is string && isValidId(data.patientId)))
+        && isBoundedString(data.patientName, 1, 120)
+        && (!('hn' in data) || (isBoundedString(data.hn, 1, 24) && data.hn.matches('^[A-Za-z0-9\\-/]+$')))
+        && (!('nationalId' in data) || (data.nationalId is string && data.nationalId.matches('^[0-9]{13}$')))
+        && (!('bedNumber' in data) || isBoundedString(data.bedNumber, 0, 24))
+        && (!('babyType' in data) || data.babyType in ['boy', 'girl', 'twins'])
+        && data.painLevel is int && data.painLevel >= 1 && data.painLevel <= 10
+        && data.woundColor in ['pink', 'red', 'yellow', 'green']
+        && data.swellingColor in ['red', 'yellow', 'green']
+        && data.hasDischarge is bool
+        && (!('dischargeType' in data) || data.dischargeType in ['none', 'serous', 'pus'])
+        && data.hasOdor is bool
+        && data.satisfaction is int && data.satisfaction >= 1 && data.satisfaction <= 5
+        && isValidRiskLevel(data.riskLevel)
+        && (!('notes' in data) || isBoundedString(data.notes, 0, 500))
+        && isBoundedString(data.recordedBy, 1, 120)
+        && data.createdAt is timestamp;
+    }
+
+    match /woundChecks/{checkId} {
+      allow get: if isValidId(checkId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+
+      allow create: if isValidId(checkId)
+        && isVerifiedUser()
+        && isValidWoundCheck(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && (!('patientId' in incoming()) || isParentPatientOwned(incoming().patientId));
+
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}
